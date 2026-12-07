@@ -163,7 +163,9 @@ async function migrateAssessmentTracker() {
           "tenantId",
           "totalScore",
           "totalMaxScore",
-          "evaluatedBy"
+          "evaluatedBy",
+          "createdOn"::text AS "createdOn",
+          "updatedOn"::text AS "updatedOn"
         FROM public.assessment_tracking
         WHERE "assessmentTrackingId" = ANY($1::uuid[])
         `,
@@ -232,9 +234,10 @@ async function upsertOne(sourceClient, destClient, a) {
     INSERT INTO public."AssessmentTracker" (
       "AssesTrackingID", "AssessmentID", "CourseID", "UserID", "TenantID",
       "TotalMaxScore", "TotalScore", "TimeSpent", "AssessmentSummary",
-      "AttemptID", "AssessmentType", "AssessmentName","evaluatedBy"
+      "AttemptID", "AssessmentType", "AssessmentName","evaluatedBy",
+      "createdAt", "updatedAt"
     )
-    VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+    VALUES ($1, gen_random_uuid(), $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
     ON CONFLICT ("AssesTrackingID")
     DO UPDATE SET
       "CourseID" = EXCLUDED."CourseID",
@@ -247,7 +250,9 @@ async function upsertOne(sourceClient, destClient, a) {
       "AttemptID" = EXCLUDED."AttemptID",
       "AssessmentType" = EXCLUDED."AssessmentType",
       "AssessmentName" = EXCLUDED."AssessmentName",
-      "evaluatedBy" = EXCLUDED."evaluatedBy"
+      "evaluatedBy" = EXCLUDED."evaluatedBy",
+      "createdAt" = EXCLUDED."createdAt",
+      "updatedAt" = EXCLUDED."updatedAt"
   `;
 
   const params = [
@@ -262,7 +267,9 @@ async function upsertOne(sourceClient, destClient, a) {
     attemptId,
     assessmentType,
     assessmentName,
-    a.evaluatedBy
+    a.evaluatedBy,
+    a.createdOn,
+    a.updatedOn
   ];
 
   try {
