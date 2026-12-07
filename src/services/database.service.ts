@@ -18,6 +18,7 @@ import { ProjectTaskTracking } from 'src/entities/projectTaskTracking.entity';
 import { Course } from 'src/entities/course.entity';
 import { QuestionSet } from 'src/entities/question-set.entity';
 import { Content } from 'src/entities/content.entity';
+import { CourseShell } from 'src/entities/course-shell.entity';
 import { SurveyList } from 'src/entities/survey-list.entity';
 import { SurveyTracker } from 'src/entities/survey-tracker.entity';
 import { CohortAcademicYear } from 'src/entities/cohort-academic-year.entity';
@@ -58,6 +59,8 @@ export class DatabaseService {
     private questionSetRepo: Repository<QuestionSet>,
     @InjectRepository(Content)
     private contentRepo: Repository<Content>,
+    @InjectRepository(CourseShell)
+    private courseShellRepo: Repository<CourseShell>,
     @InjectRepository(SurveyList)
     private surveyListRepo: Repository<SurveyList>,
     @InjectRepository(SurveyTracker)
@@ -1249,6 +1252,29 @@ export class DatabaseService {
     } catch (error) {
       this.logger.error(
         `Failed to upsert question set ${data.identifier}: ${error.message}`,
+        error.stack,
+      );
+      throw error;
+    }
+  }
+
+  async upsertCourseShell(data: Partial<CourseShell>): Promise<void> {
+    try {
+      const columns = Object.keys(data).filter((k) => k !== 'identifier');
+      const overwriteColumns = this.upsertOverwriteDbColumns(this.courseShellRepo, [
+        ...columns,
+        'updated_at',
+      ]);
+      await this.courseShellRepo
+        .createQueryBuilder()
+        .insert()
+        .into(CourseShell)
+        .values({ ...data, updated_at: new Date() } as any)
+        .orUpdate(overwriteColumns, ['identifier'])
+        .execute();
+    } catch (error) {
+      this.logger.error(
+        `Failed to upsert course shell ${data.identifier}: ${error.message}`,
         error.stack,
       );
       throw error;

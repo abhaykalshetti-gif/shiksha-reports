@@ -186,6 +186,9 @@ export class ContentMetadataHandler {
       }
       await this.databaseService.upsertCourse(transformedCourse);
       this.logger.log(`Successfully upserted course: ${identifier}`);
+    } else if (primaryCategory === 'Shell') {
+      this.logger.log(`Routing ${identifier} to CourseShell handler (primaryCategory: ${primaryCategory})`);
+      await this.upsertCourseShellFromRaw(rawData, newStatus);
     } else {
       this.logger.log(`Routing ${identifier} to Content handler (primaryCategory: ${primaryCategory})`);
       const [converted] = this.externalApiService.convertPrathamToContentFormat([rawData]);
@@ -289,6 +292,12 @@ export class ContentMetadataHandler {
       return;
     }
 
+    // CourseShell (Collection with primaryCategory "Shell") has its own table
+    if (rawData.primaryCategory === 'Shell') {
+      await this.upsertCourseShellFromRaw(rawData);
+      return;
+    }
+
     const [converted] = this.externalApiService.convertPrathamToContentFormat([rawData]);
     if (!converted) return;
 
@@ -296,6 +305,25 @@ export class ContentMetadataHandler {
 
     await this.databaseService.upsertContent(transformedContent);
     this.logger.log(`Successfully upserted content: ${identifier}`);
+  }
+
+  /**
+   * Upsert a CourseShell row (name, program, channel, status) from raw search-API metadata.
+   */
+  private async upsertCourseShellFromRaw(rawData: any, newStatus?: string): Promise<void> {
+    if (!rawData?.identifier) return;
+    const program = Array.isArray(rawData.program)
+      ? rawData.program.join(', ')
+      : rawData.program ?? null;
+    await this.databaseService.upsertCourseShell({
+      identifier: rawData.identifier,
+      name: rawData.name || null,
+      program: program || null,
+      channel: rawData.channel || null,
+      // Graph event status is authoritative (search API may lag), as for other types
+      status: newStatus || rawData.status || null,
+    });
+    this.logger.log(`Successfully upserted course shell: ${rawData.identifier}`);
   }
 
   /**
